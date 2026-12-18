@@ -1,16 +1,16 @@
 pluginManagement {
     repositories {
        // Formerly COVID-Trump
-        maven("https://mvn.7c7.icu/") {
-            name = "7c7maven"
+        maven("https://maven.hixland.com") {
+            name = "Teddy's Maven"
         }
-        maven (url = "https://maven.aliyun.com/repository/public") {
-            name = "Aliyun Mirror"
-        }
-        maven (url = "https://maven.aliyun.com/repository/gradle-plugin") {
-            name = "Aliyun Mirror"
-        }
+        mavenCentral()
+        gradlePluginPortal()
     }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
 rootProject.name = "eeemod"

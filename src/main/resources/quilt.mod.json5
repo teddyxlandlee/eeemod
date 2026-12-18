@@ -18,7 +18,8 @@
       icon: "44cf9030-c049-459b-868b-d679dad3c8bd.png",
     },
     depends: {
-      "enchlevel-langpatch": ">1"
+      'enchlevel-langpatch': ">3.13",
+      quilt_loader: ">=0.30.1-beta.2",
     },
   },
 }

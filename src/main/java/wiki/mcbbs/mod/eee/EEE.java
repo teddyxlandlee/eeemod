@@ -2,35 +2,42 @@ package wiki.mcbbs.mod.eee;
 
 import xland.mcmod.enchlevellangpatch.api.EnchantmentLevelLangPatch;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class EEE {
-    private static final String WHITELIST = "()（）,.!，。！:：;；?？'‘’\"“”[]【】{}「」『』";
-    private static final int MAX_SIZE = 2 << 16;    // 128K
-    private static final LinkedHashMap<String, String> LRU_CACHE = new LinkedHashMap<String, String>(32767, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > MAX_SIZE;
-        }
-    };
+    private final String whitelist = "()（）,.!，。！:：;；?？'‘’\"“”[]【】{}「」『』";
+    private static final int MAX_SIZE = 16384;
+    private final ConcurrentHashMap<String, String> lruCache = new ConcurrentHashMap<>(MAX_SIZE);
+    private final ConcurrentLinkedQueue<Object> queue = new ConcurrentLinkedQueue<>();
 
-    public static void init() {
+    public EEE() {
         EnchantmentLevelLangPatch.registerPatch(s -> true, (translationStorage, key) -> {
-            final String s1 = translationStorage.getOrDefault(key, key);
-            String k = LRU_CACHE.get(s1);
-            if (k != null) return k;
+            final String originalValue = translationStorage.getOrDefault(key, key);
+            String mappedValue = lruCache.get(originalValue);
+            if (mappedValue != null) return mappedValue;
 
-            final char[] chars = s1.toCharArray();
-            for (int i = 0; i < chars.length; i++) {
-                final char c = chars[i];
-                if (!Character.isWhitespace(c) && WHITELIST.indexOf(c) < 0) {
-                    chars[i] = 'e';
+            final StringBuilder sb = new StringBuilder(originalValue);
+            for (int i = sb.length() - 1; i >= 0; i--) {
+                final char c = sb.charAt(i);
+                if (!Character.isWhitespace(c) && whitelist.indexOf(c) < 0) {
+                    sb.setCharAt(i, 'e');
                 }
             }
-            k = String.valueOf(chars).intern();
-            LRU_CACHE.put(s1, k);
-            return k;
+
+            mappedValue = sb.toString();
+
+            if (lruCache.putIfAbsent(originalValue, mappedValue) == null) {
+                // new cache
+                queue.offer(originalValue);
+                while (queue.size() > MAX_SIZE) {
+                    Object removedKey = queue.poll();
+                    if (removedKey == null) break;  // queue already empty
+                    ((java.util.Map<?, ?>) lruCache).remove(removedKey);
+                    // don't need remove(key, value) to guarantee race-free
+                }
+            }
+            return mappedValue;
         });
         // Config override is no longer required, because LangPatch applies configs in the very end.
     }
